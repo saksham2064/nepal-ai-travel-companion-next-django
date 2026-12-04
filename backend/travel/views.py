@@ -7,6 +7,7 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
+from django.db import connection
 
 from .ai_service import (
     calculate_transparent_cost_estimate,
@@ -62,10 +63,20 @@ def _tokens_for_user(user):
 @api_view(["GET"])
 @permission_classes([permissions.AllowAny])
 def health_view(request):
+    database_status = "ok"
+
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+    except Exception:
+        database_status = "error"
+
     return Response({
-        "status": "ok",
+        "status": "ok" if database_status == "ok" else "error",
         "service": "Nepal AI Travel Companion (Django + PostgreSQL/PostGIS)",
         "version": "v1",
+        "database": database_status,
         "ai": {
             "activeProvider": settings.AI_PROVIDER,
             "model": settings.OLLAMA_MODEL if settings.AI_PROVIDER == "ollama" else "gemini-4-hydrogen",
@@ -73,7 +84,7 @@ def health_view(request):
             "geminiConfigured": bool(settings.GEMINI_API_KEY),
         },
         "timestamp": datetime.now(timezone.utc).isoformat(),
-    })
+    }, status=200 if database_status == "ok" else 503)
 
 
 @api_view(["POST"])
