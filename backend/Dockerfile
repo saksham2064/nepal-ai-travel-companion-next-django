@@ -1,13 +1,12 @@
-# Django + PostGIS backend image.
-# Bundles GDAL/GEOS/PROJ so django.contrib.gis works without a native
-# Windows GDAL installation.
+
+# Django + PostGIS backend image
 FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     NEXT_TELEMETRY_DISABLED=1
 
-# System libraries required by Django GIS (GDAL/GEOS/PROJ) and psycopg.
+# Install GIS and PostgreSQL system dependencies
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         binutils \
@@ -19,12 +18,17 @@ RUN apt-get update \
 
 WORKDIR /app
 
+# Install Python dependencies
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Copy backend source
 COPY . .
+
+# Configure startup script
+RUN chmod +x /app/entrypoint.sh
 
 EXPOSE 8000
 
-# Compose overrides this with makemigrations + migrate + seed + runserver (dev).
-CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "120"]
+# Run migrations, then start Gunicorn
+ENTRYPOINT ["/app/entrypoint.sh"]

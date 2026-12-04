@@ -1,4 +1,6 @@
 from datetime import datetime, timezone
+import logging
+
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
 from django.shortcuts import get_object_or_404
@@ -8,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.db import connection
+from .ai_service import run_grounded_assistant
 
 from .ai_service import (
     calculate_transparent_cost_estimate,
@@ -39,6 +42,8 @@ from .serializers import (
 )
 
 User = get_user_model()
+
+logger = logging.getLogger(__name__)
 
 
 class AiRateThrottle(ScopedRateThrottle):
@@ -79,7 +84,7 @@ def health_view(request):
         "database": database_status,
         "ai": {
             "activeProvider": settings.AI_PROVIDER,
-            "model": settings.OLLAMA_MODEL if settings.AI_PROVIDER == "ollama" else "gemini-4-hydrogen",
+            "model": settings.OLLAMA_MODEL if settings.AI_PROVIDER == "ollama" else getattr(settings, "GEMINI_MODEL", "gemini-4-hydrogen"),
             "ollamaConfigured": settings.AI_PROVIDER == "ollama",
             "geminiConfigured": bool(settings.GEMINI_API_KEY),
         },
@@ -431,8 +436,12 @@ def cost_time_estimate_view(request):
 def ai_recommendations_view(request):
     try:
         return Response(generate_grounded_recommendations(request.data, DestinationSerializer))
-    except Exception as err:
-        return Response({"error": str(err)}, status=status.HTTP_502_BAD_GATEWAY)
+    except Exception:
+        logger.exception("AI recommendations request failed")
+        return Response(
+            {"error": "The AI service is temporarily unavailable. Please try again shortly."},
+            status=status.HTTP_502_BAD_GATEWAY,
+        )
 
 
 @api_view(["POST"])
@@ -441,8 +450,12 @@ def ai_recommendations_view(request):
 def ai_itinerary_view(request):
     try:
         return Response(generate_grounded_itinerary(request.data))
-    except Exception as err:
-        return Response({"error": str(err)}, status=status.HTTP_502_BAD_GATEWAY)
+    except Exception:
+        logger.exception("AI itinerary request failed")
+        return Response(
+            {"error": "The AI service is temporarily unavailable. Please try again shortly."},
+            status=status.HTTP_502_BAD_GATEWAY,
+        )
 
 
 @api_view(["POST"])
@@ -453,5 +466,9 @@ def ai_assistant_view(request):
         return Response({"error": "Message is required."}, status=status.HTTP_400_BAD_REQUEST)
     try:
         return Response(run_grounded_assistant(request.data))
-    except Exception as err:
-        return Response({"error": str(err)}, status=status.HTTP_502_BAD_GATEWAY)
+    except Exception:
+        logger.exception("AI assistant request failed")
+        return Response(
+            {"error": "The AI service is temporarily unavailable. Please try again shortly."},
+            status=status.HTTP_502_BAD_GATEWAY,
+        )

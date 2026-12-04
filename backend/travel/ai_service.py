@@ -324,11 +324,19 @@ def _strip_json_fences(raw: str) -> str:
 
 
 def call_llm(messages: list[dict[str, str]], format_json: bool = False) -> str:
-    """Server-side pluggable AI adapter: Ollama (qwen3:4b) primary, optional Gemini fallback."""
+    """Server-side pluggable AI adapter.
+
+    Provider selection (via settings.AI_PROVIDER):
+      - "ollama": try local Ollama first, then fall back to Gemini if configured.
+      - "gemini" (or anything else): call Google Gemini directly (no Ollama attempt).
+    API keys are read from server-side settings only and never returned to clients.
+    """
     provider = getattr(settings, "AI_PROVIDER", "ollama")
     ollama_url = getattr(settings, "OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
     ollama_model = getattr(settings, "OLLAMA_MODEL", "qwen3:4b")
     gemini_key = getattr(settings, "GEMINI_API_KEY", "")
+    gemini_model = getattr(settings, "GEMINI_MODEL", "gemini-4-hydrogen")
+    gemini_timeout = getattr(settings, "GEMINI_TIMEOUT_SECONDS", 45)
 
     if provider == "ollama":
         try:
@@ -352,12 +360,25 @@ def call_llm(messages: list[dict[str, str]], format_json: bool = False) -> str:
     if not gemini_key:
         raise RuntimeError("No AI provider configured. Start Ollama (qwen3:4b) or set GEMINI_API_KEY.")
 
-    from google import genai  # lazy import so Ollama-only setups work smoothly
+    # Lazy import so Ollama-only setups do not require the Gemini SDK at runtime.
+    from google import genai
+    from google.genai import types
 
-    client = genai.Client(api_key=gemini_key)
+    try:
+        client = genai.Client(
+            api_key=gemini_key,
+            http_options=types.HttpOptions(timeout=int(gemini_timeout) * 1000),
+        )
+    except Exception as exc:  # client construction / configuration failure
+        raise RuntimeError(f"Gemini client could not be initialised: {exc.__class__.__name__}") from exc
+
     prompt = "\n\n".join(f"{m['role'].upper()}: {m['content']}" for m in messages)
-    config = {"response_mime_type": "application/json"} if format_json else None
-    resp = client.models.generate_content(model="gemini-4-hydrogen", contents=prompt, config=config)
+    config = types.GenerateContentConfig(response_mime_type="application/json") if format_json else None
+    try:
+        resp = client.models.generate_content(model=gemini_model, contents=prompt, config=config)
+    except Exception as exc:
+        # Do not leak the API key, raw provider payloads, or stack traces to clients.
+        raise RuntimeError(f"Gemini request failed ({exc.__class__.__name__}).") from exc
     return resp.text or ""
 
 

@@ -1,6 +1,9 @@
+from unittest import mock
+
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
+from travel.ai_service import call_llm
 from travel.models import Business, Destination, UserProfile
 
 User = get_user_model()
@@ -76,3 +79,58 @@ class NepalCompanionApiTests(TestCase):
         self.assertEqual(approved.status_code, 200)
         self.assertTrue(approved.data["isVerified"])
         self.assertTrue(Business.objects.get(id=biz_id).is_verified)
+
+
+class GeminiIntegrationTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+    @override_settings(AI_PROVIDER="gemini", GEMINI_API_KEY="test-key-123", GEMINI_MODEL="gemini-4-hydrogen")
+    def test_call_llm_uses_gemini_model(self):
+        fake_resp = mock.Mock()
+        fake_resp.text = "Hello from Gemini"
+        fake_client = mock.Mock()
+        fake_client.models.generate_content.return_value = fake_resp
+        with mock.patch("google.genai.Client", return_value=fake_client) as client_cls:
+            out = call_llm([{"role": "user", "content": "hi"}])
+        self.assertEqual(out, "Hello from Gemini")
+        client_cls.assert_called_once()
+        _, kwargs = fake_client.models.generate_content.call_args
+        self.assertEqual(kwargs["model"], "gemini-4-hydrogen")
+
+    @override_settings(AI_PROVIDER="gemini", GEMINI_API_KEY="")
+    def test_call_llm_requires_api_key(self):
+        with self.assertRaises(RuntimeError):
+            call_llm([{"role": "user", "content": "hi"}])
+
+    @override_settings(AI_PROVIDER="gemini", GEMINI_API_KEY="secret-key-xyz")
+    def test_call_llm_sanitizes_provider_errors(self):
+        fake_client = mock.Mock()
+        fake_client.models.generate_content.side_effect = ValueError("raw provider secret detail")
+        with mock.patch("google.genai.Client", return_value=fake_client):
+            with self.assertRaises(RuntimeError) as ctx:
+                call_llm([{"role": "user", "content": "hi"}])
+        self.assertNotIn("secret-key-xyz", str(ctx.exception))
+        self.assertNotIn("raw provider secret detail", str(ctx.exception))
+
+    @override_settings(AI_PROVIDER="gemini", GEMINI_API_KEY="test-key-123")
+    def test_assistant_endpoint_returns_consistent_json(self):
+        with mock.patch("travel.ai_service.call_llm", return_value="Namaste!"):
+            res = self.client.post("/api/v1/ai/assistant", {"message": "hello"}, format="json")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(set(res.data.keys()), {"reply", "toolsExecuted", "proposedUpdate"})
+        self.assertEqual(res.data["reply"], "Namaste!")
+        self.assertIsNone(res.data["proposedUpdate"])
+        self.assertIsInstance(res.data["toolsExecuted"], list)
+
+    @override_settings(AI_PROVIDER="gemini", GEMINI_API_KEY="test-key-123")
+    def test_assistant_endpoint_error_is_generic(self):
+        with mock.patch("travel.ai_service.call_llm", side_effect=RuntimeError("boom secret-key-xyz")):
+            res = self.client.post("/api/v1/ai/assistant", {"message": "hello"}, format="json")
+        self.assertEqual(res.status_code, 502)
+        self.assertNotIn("secret-key-xyz", res.data["error"])
+
+    @override_settings(AI_PROVIDER="gemini", GEMINI_API_KEY="test-key-123")
+    def test_assistant_endpoint_requires_message(self):
+        res = self.client.post("/api/v1/ai/assistant", {"message": "   "}, format="json")
+        self.assertEqual(res.status_code, 400)
