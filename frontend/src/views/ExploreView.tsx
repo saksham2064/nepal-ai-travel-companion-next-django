@@ -188,7 +188,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
               Explore Nepal destinations
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Instant tag and climate search — try one word like "Snow", "Lake", "Peaceful", or "Cheap".
+              Instant tag and climate search — try one word like &quot;Snow&quot;, &quot;Lake&quot;, &quot;Peaceful&quot;, or &quot;Cheap&quot;.
             </p>
           </div>
           <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
@@ -442,7 +442,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
             Describe your trip and ask why each destination fits
           </h2>
           <p className="mt-1 text-sm text-slate-300">
-            Example: "I have five days, a limited budget, and I love mountains and cold weather."
+            Example: &quot;I have five days, a limited budget, and I love mountains and cold weather.&quot;
           </p>
         </div>
 
@@ -563,7 +563,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
             <Compass className="w-8 h-8 text-slate-400 mx-auto" />
             <h3 className="mt-3 text-lg font-semibold text-slate-900">No destinations match all active filters</h3>
             <p className="mt-1 text-sm text-slate-600 max-w-md mx-auto">
-              Try broadening your season, budget, or climate filter, or search with a single word like "Mountain", "Lake", or "Culture".
+              Try broadening your season, budget, or climate filter, or search with a single word like &quot;Mountain&quot;, &quot;Lake&quot;, or &quot;Culture&quot;.
             </p>
             <button
               type="button"

@@ -779,7 +779,7 @@ export const TripPlannerView: React.FC<TripPlannerViewProps> = ({
           <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
             <h3 className="text-base font-semibold text-slate-900">No itinerary days yet</h3>
             <p className="mt-1 text-sm text-slate-600 max-w-md mx-auto">
-              Click "Generate {tripDaysCount}-day AI itinerary" above to create a structured Nepal schedule you can review, approve, and customize.
+              Click &quot;Generate {tripDaysCount}-day AI itinerary&quot; above to create a structured Nepal schedule you can review, approve, and customize.
             </p>
           </div>
         ) : (

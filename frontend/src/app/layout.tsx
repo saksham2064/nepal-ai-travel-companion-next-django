@@ -1,22 +1,28 @@
 import type { Metadata } from 'next';
-import { Bricolage_Grotesque, Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 
-const bricolage = Bricolage_Grotesque({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
+const bricolage = localFont({
+  src: './fonts/bricolage-grotesque.woff2',
+  weight: '400 700',
+  style: 'normal',
+  display: 'swap',
   variable: '--font-display',
 });
 
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+const jakarta = localFont({
+  src: './fonts/plus-jakarta-sans.woff2',
+  weight: '400 700',
+  style: 'normal',
+  display: 'swap',
   variable: '--font-sans',
 });
 
-const jetbrains = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+const jetbrains = localFont({
+  src: './fonts/jetbrains-mono.woff2',
+  weight: '400 600',
+  style: 'normal',
+  display: 'swap',
   variable: '--font-mono',
 });
 

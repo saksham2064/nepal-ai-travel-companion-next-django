@@ -29,6 +29,7 @@ export function useOnlineStatus(): boolean {
 export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
+  const [isIOS, setIsIOS] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -38,6 +39,13 @@ export function usePWAInstall() {
     if (window.matchMedia('(display-mode: standalone)').matches) {
       setIsInstalled(true);
     }
+
+    // Safe iOS/iPadOS detection (SSR-friendly; runs client-side only).
+    const ua = navigator.userAgent;
+    const iOSDevice =
+      /iPad|iPhone|iPod/.test(ua) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    setIsIOS(iOSDevice);
 
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
@@ -67,6 +75,7 @@ export function usePWAInstall() {
   return {
     canInstall: Boolean(deferredPrompt) && !isInstalled,
     isInstalled,
+    isIOS,
     install,
   };
 }

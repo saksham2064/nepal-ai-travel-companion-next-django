@@ -94,7 +94,7 @@ export const OfflineHubView: React.FC<OfflineHubViewProps> = ({ onSelectDestinat
         {offlineTrips.length === 0 ? (
           <div className="py-8 text-center text-sm text-slate-500">
             <CloudOff className="w-6 h-6 mx-auto text-slate-400 mb-2" />
-            No itineraries saved for offline viewing yet. Open the Trip Planner and click "Save offline".
+            No itineraries saved for offline viewing yet. Open the Trip Planner and click &quot;Save offline&quot;.
           </div>
         ) : (
           <div className="space-y-4">
@@ -164,7 +164,7 @@ export const OfflineHubView: React.FC<OfflineHubViewProps> = ({ onSelectDestinat
         {offlineDestinations.length === 0 ? (
           <div className="py-8 text-center text-sm text-slate-500">
             <Download className="w-6 h-6 mx-auto text-slate-400 mb-2" />
-            No destination guides cached yet. Open any destination page and click "Save offline".
+            No destination guides cached yet. Open any destination page and click &quot;Save offline&quot;.
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

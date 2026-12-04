@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import {
   SEED_DESTINATIONS,
@@ -15,7 +15,12 @@ import {
   type ReportRecord,
 } from '../data/nepalData';
 import { parseApiResponse } from '../lib/apiClient';
-import { offlineDb, type OfflineDestinationEntry, type OfflineTripEntry } from '../lib/offlineDb';
+import {
+  offlineDb,
+  type OfflineDestinationEntry,
+  type OfflineTripEntry,
+  type OfflineQueuedAction,
+} from '../lib/offlineDb';
 import { useOnlineStatus } from '../hooks/usePWA';
 
 export interface AuthUser {
@@ -124,6 +129,13 @@ function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
 
+function generateUniqueId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `rep-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
   const token = getToken();
   const headers = new Headers(options.headers || {});
@@ -172,7 +184,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const [d, t, q] = await Promise.all([
         offlineDb.getDestinations(),
         offlineDb.getTrips(),
-        offlineDb.getQueue(),
+        offlineDb.getQueuedActions(),
       ]);
       setOfflineDestinations(d);
       setOfflineTrips(t);
@@ -256,23 +268,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     loadAuthenticatedData();
   }, [refreshOfflineCache, loadPublicData, loadAuthenticatedData]);
 
-  // Flush queued offline reports when online
+  // Flush queued offline reports when the user is authenticated and back online.
+  // A ref guard prevents overlapping sync loops (e.g. React StrictMode double-invoke
+  // or rapid dependency changes) from submitting the same queued report twice.
+  const syncingRef = useRef(false);
   useEffect(() => {
     if (!isOnline || !user) return;
+    if (syncingRef.current) return;
+    syncingRef.current = true;
     (async () => {
-      const queue = await offlineDb.getQueue();
-      for (const item of queue) {
-        if (item.kind === 'report') {
+      try {
+        const queue = await offlineDb.getQueuedActions();
+        for (const item of queue) {
+          if (item.type !== 'report') continue;
           try {
-            await apiFetch('/api/v1/reports', { method: 'POST', body: JSON.stringify(item.payload) });
-            await offlineDb.removeQueueItem(item.id);
+            await apiFetch('/api/v1/reports', {
+              method: 'POST',
+              body: JSON.stringify(item.payload),
+            });
+            // Remove only after a successful submission; failures stay queued for retry.
+            await offlineDb.removeQueuedAction(item.id);
           } catch {
-            // keep in queue
+            // Keep the action in the queue so it can be retried later.
           }
         }
+        await refreshOfflineCache();
+        await loadPublicData();
+      } catch {
+        // Never let a sync failure crash the app.
+      } finally {
+        syncingRef.current = false;
       }
-      await refreshOfflineCache();
-      await loadPublicData();
     })();
   }, [isOnline, user, refreshOfflineCache, loadPublicData]);
 
@@ -467,7 +493,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const submitReport: AppContextValue['submitReport'] = async (payload) => {
     if (!isOnline) {
-      await offlineDb.enqueueAction('report', payload);
+      const action: OfflineQueuedAction = {
+        id: generateUniqueId(),
+        type: 'report',
+        createdAt: new Date().toISOString(),
+        payload: { ...payload },
+      };
+      await offlineDb.enqueueAction(action);
       await refreshOfflineCache();
       return;
     }
