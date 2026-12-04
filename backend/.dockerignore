@@ -1,0 +1,23 @@
+# Local virtual environment (never copy into the image)
+venv/
+.venv/
+env/
+
+# Python caches / build artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Local secrets & databases
+.env
+*.sqlite3
+
+# VCS / OS / editor noise
+.git/
+.gitignore
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

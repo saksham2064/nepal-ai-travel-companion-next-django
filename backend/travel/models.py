@@ -6,6 +6,26 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 
+def generate_business_id():
+    return f"biz-{uuid.uuid4().hex[:12]}"
+
+
+def generate_trip_id():
+    return f"trip-{uuid.uuid4().hex[:12]}"
+
+
+def generate_review_id():
+    return f"rev-{uuid.uuid4().hex[:12]}"
+
+
+def generate_report_id():
+    return f"rep-{uuid.uuid4().hex[:12]}"
+
+
+def generate_audit_log_id():
+    return f"log-{uuid.uuid4().hex[:12]}"
+
+
 class UserProfile(models.Model):
     ROLE_CHOICES = [
         ("tourist", "Tourist"),
@@ -110,7 +130,7 @@ class Business(models.Model):
         ("rejected", "Rejected"),
     ]
 
-    id = models.CharField(max_length=64, primary_key=True, default=lambda: f"biz-{uuid.uuid4().hex[:12]}")
+    id = models.CharField(max_length=64, primary_key=True, default=generate_business_id)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="businesses")
     name = models.CharField(max_length=140)
     category = models.CharField(max_length=50, db_index=True)
@@ -153,7 +173,7 @@ class Business(models.Model):
 
 
 class Trip(models.Model):
-    id = models.CharField(max_length=64, primary_key=True, default=lambda: f"trip-{uuid.uuid4().hex[:12]}")
+    id = models.CharField(max_length=64, primary_key=True, default=generate_trip_id)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="trips")
     title = models.CharField(max_length=140)
     start_location = models.CharField(max_length=120, default="Kathmandu")
@@ -195,7 +215,7 @@ class Review(models.Model):
         ("removed", "Removed"),
     ]
 
-    id = models.CharField(max_length=64, primary_key=True, default=lambda: f"rev-{uuid.uuid4().hex[:12]}")
+    id = models.CharField(max_length=64, primary_key=True, default=generate_review_id)
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reviews")
     author_name = models.CharField(max_length=100)
     target_type = models.CharField(max_length=20, choices=[("destination", "Destination"), ("business", "Business")])
@@ -229,7 +249,7 @@ class ConditionReport(models.Model):
         ("verified_official", "Verified Official"),
     ]
 
-    id = models.CharField(max_length=64, primary_key=True, default=lambda: f"rep-{uuid.uuid4().hex[:12]}")
+    id = models.CharField(max_length=64, primary_key=True, default=generate_report_id)
     reporter = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reports")
     reporter_type = models.CharField(max_length=20, default="tourist")
     category = models.CharField(max_length=40)
@@ -248,7 +268,7 @@ class ConditionReport(models.Model):
 
 
 class AuditLog(models.Model):
-    id = models.CharField(max_length=64, primary_key=True, default=lambda: f"log-{uuid.uuid4().hex[:12]}")
+    id = models.CharField(max_length=64, primary_key=True, default=generate_audit_log_id)
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
     action = models.CharField(max_length=80)
     target_collection = models.CharField(max_length=60)

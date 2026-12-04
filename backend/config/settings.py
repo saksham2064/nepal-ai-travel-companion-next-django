@@ -74,6 +74,21 @@ DATABASES = {
     )
 }
 
+# GIS native library configuration.
+# On Windows (and other manual installs) Django often cannot auto-detect the
+# GDAL/GEOS/PROJ binaries. Set these environment variables (in .env or the OS)
+# to point at your installation, e.g. for OSGeo4W:
+#   GDAL_LIBRARY_PATH=C:\OSGeo4W\bin\gdal308.dll
+#   GEOS_LIBRARY_PATH=C:\OSGeo4W\bin\geos_c.dll
+#   PROJ_LIB=C:\OSGeo4W\share\proj
+#   GDAL_DATA=C:\OSGeo4W\share\gdal
+# PROJ_LIB / GDAL_DATA are consumed directly from the environment by the native
+# libraries; GDAL_LIBRARY_PATH / GEOS_LIBRARY_PATH must be exposed as settings.
+if os.environ.get("GDAL_LIBRARY_PATH"):
+    GDAL_LIBRARY_PATH = os.environ["GDAL_LIBRARY_PATH"]
+if os.environ.get("GEOS_LIBRARY_PATH"):
+    GEOS_LIBRARY_PATH = os.environ["GEOS_LIBRARY_PATH"]
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
